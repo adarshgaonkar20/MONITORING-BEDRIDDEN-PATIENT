@@ -1,0 +1,6 @@
+{
+  "name": "BedSide Monitor — Smart Patient Monitoring Prototype",
+  "description": "College IoT prototype for monitoring bedridden patients using ESP32 sensors, Firebase Authentication, and Cloud Firestore with real-time alerts, editable limits, history charts, and full Arduino IDE code.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

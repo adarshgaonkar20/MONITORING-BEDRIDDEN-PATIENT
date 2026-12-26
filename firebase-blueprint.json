@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "CaregiverProfile": {
+      "title": "Caregiver Profile",
+      "description": "Public caregiver identity within the app (no PII email stored here).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["caregiver"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "CaregiverPrivateContact": {
+      "title": "Caregiver Private Contact",
+      "description": "Isolated PII document holding caregiver email address.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "updatedAt"]
+    },
+    "PatientBed": {
+      "title": "Patient Bed",
+      "description": "Current live state, sensor attachment flags, and editable alert thresholds for a monitored bed prototype.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "roomLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceMode": {
+          "type": "string",
+          "enum": ["simulator", "hardware"]
+        },
+        "deviceOnline": {
+          "type": "boolean"
+        },
+        "currentHeartRate": {
+          "type": "number"
+        },
+        "currentSpo2": {
+          "type": "number"
+        },
+        "currentTemperatureC": {
+          "type": "number"
+        },
+        "currentWetness": {
+          "type": "number"
+        },
+        "currentPosture": {
+          "type": "string",
+          "enum": ["supine", "left_side", "right_side", "sitting", "unknown"]
+        },
+        "fallDetected": {
+          "type": "boolean"
+        },
+        "emergencyPressed": {
+          "type": "boolean"
+        },
+        "buzzerMuted": {
+          "type": "boolean"
+        },
+        "sensorAttached": {
+          "type": "object"
+        },
+        "limits": {
+          "type": "object"
+        },
+        "lastHeartbeatAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastPostureChangeAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientName",
+        "roomLabel",
+        "deviceId",
+        "deviceMode",
+        "deviceOnline",
+        "currentPosture",
+        "fallDetected",
+        "emergencyPressed",
+        "buzzerMuted",
+        "sensorAttached",
+        "limits",
+        "lastHeartbeatAt",
+        "lastPostureChangeAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SensorReading": {
+      "title": "Sensor Reading",
+      "description": "Historical vital and sensor snapshot logged for trend charts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "heartRate": {
+          "type": "number"
+        },
+        "spo2": {
+          "type": "number"
+        },
+        "temperatureC": {
+          "type": "number"
+        },
+        "wetness": {
+          "type": "number"
+        },
+        "posture": {
+          "type": "string",
+          "enum": ["supine", "left_side", "right_side", "sitting", "unknown"]
+        },
+        "fallDetected": {
+          "type": "boolean"
+        },
+        "emergencyPressed": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["simulator", "hardware"]
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientId",
+        "posture",
+        "fallDetected",
+        "emergencyPressed",
+        "source",
+        "recordedAt"
+      ]
+    },
+    "PatientAlert": {
+      "title": "Patient Alert",
+      "description": "Alert log entry triggered by abnormal vitals, wetness, fall, emergency button, offline device, or repositioning overdue.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "alertType": {
+          "type": "string",
+          "enum": [
+            "heart_rate",
+            "spo2",
+            "temperature",
+            "wetness",
+            "fall",
+            "emergency",
+            "reposition",
+            "sensor_offline",
+            "device_offline"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["warning", "critical"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "readingValue": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "limitText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "acknowledged"]
+        },
+        "acknowledgedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "acknowledgedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "acknowledgedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientId",
+        "alertType",
+        "severity",
+        "title",
+        "message",
+        "readingValue",
+        "limitText",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/caregivers/{caregiverId}": {
+      "schema": { "$ref": "#/entities/CaregiverProfile" },
+      "description": "Caregiver non-PII profile document (uid, displayName, role, timestamps)."
+    },
+    "/caregivers/{caregiverId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/CaregiverPrivateContact" },
+      "description": "Caregiver isolated private PII contact document (email)."
+    },
+    "/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/PatientBed" },
+      "description": "Monitored bed document containing current state, device mode, sensor flags, and editable limits."
+    },
+    "/patients/{patientId}/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/SensorReading" },
+      "description": "Bounded historical sensor snapshots used to draw heart rate, SpO2, and temperature charts."
+    },
+    "/patients/{patientId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PatientAlert" },
+      "description": "Alert log entries with acknowledgment metadata (acknowledgedByUid, acknowledgedByName, acknowledgedAt)."
+    }
+  }
+}

@@ -1,0 +1,323 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Security Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNullableNumberInRange(val, minVal, maxVal) {
+      return val == null || (val is number && val >= minVal && val <= maxVal);
+    }
+
+    function isValidPosture(val) {
+      return val is string && val in ['supine', 'left_side', 'right_side', 'sitting', 'unknown'];
+    }
+
+    function isValidSensorAttached(mapData) {
+      return mapData is map &&
+        mapData.keys().hasAll(['max30102', 'temperature', 'mpu6050', 'moisture', 'button', 'buzzer']) &&
+        mapData.keys().hasOnly(['max30102', 'temperature', 'mpu6050', 'moisture', 'button', 'buzzer']) &&
+        mapData.max30102 is bool &&
+        mapData.temperature is bool &&
+        mapData.mpu6050 is bool &&
+        mapData.moisture is bool &&
+        mapData.button is bool &&
+        mapData.buzzer is bool;
+    }
+
+    function isValidLimits(lim) {
+      return lim is map &&
+        lim.keys().hasAll(['hrMin', 'hrMax', 'spo2Min', 'tempMin', 'tempMax', 'wetnessThreshold', 'repositionMinutes']) &&
+        lim.keys().hasOnly(['hrMin', 'hrMax', 'spo2Min', 'tempMin', 'tempMax', 'wetnessThreshold', 'repositionMinutes']) &&
+        lim.hrMin is number && lim.hrMin >= 30 && lim.hrMin <= 120 &&
+        lim.hrMax is number && lim.hrMax >= 70 && lim.hrMax <= 220 &&
+        lim.hrMin < lim.hrMax &&
+        lim.spo2Min is number && lim.spo2Min >= 70 && lim.spo2Min <= 99 &&
+        lim.tempMin is number && lim.tempMin >= 33 && lim.tempMin <= 37.5 &&
+        lim.tempMax is number && lim.tempMax >= 36.5 && lim.tempMax <= 42 &&
+        lim.tempMin < lim.tempMax &&
+        lim.wetnessThreshold is number && lim.wetnessThreshold >= 10 && lim.wetnessThreshold <= 95 &&
+        lim.repositionMinutes is number && lim.repositionMinutes >= 1 && lim.repositionMinutes <= 360;
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidCaregiver(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role is string && data.role == 'caregiver' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPatient(data) {
+      return data.keys().hasAll([
+          'ownerId', 'patientName', 'roomLabel', 'deviceId', 'deviceMode',
+          'deviceOnline', 'currentHeartRate', 'currentSpo2', 'currentTemperatureC',
+          'currentWetness', 'currentPosture', 'fallDetected', 'emergencyPressed',
+          'buzzerMuted', 'sensorAttached', 'limits', 'lastHeartbeatAt',
+          'lastPostureChangeAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'patientName', 'roomLabel', 'deviceId', 'deviceMode',
+          'deviceOnline', 'currentHeartRate', 'currentSpo2', 'currentTemperatureC',
+          'currentWetness', 'currentPosture', 'fallDetected', 'emergencyPressed',
+          'buzzerMuted', 'sensorAttached', 'limits', 'lastHeartbeatAt',
+          'lastPostureChangeAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 80 &&
+        data.roomLabel is string && data.roomLabel.size() >= 1 && data.roomLabel.size() <= 40 &&
+        isValidId(data.deviceId) && data.deviceId.size() >= 2 && data.deviceId.size() <= 48 &&
+        data.deviceMode is string && data.deviceMode in ['simulator', 'hardware'] &&
+        data.deviceOnline is bool &&
+        isNullableNumberInRange(data.currentHeartRate, 20, 260) &&
+        isNullableNumberInRange(data.currentSpo2, 40, 100) &&
+        isNullableNumberInRange(data.currentTemperatureC, 25, 45) &&
+        isNullableNumberInRange(data.currentWetness, 0, 100) &&
+        isValidPosture(data.currentPosture) &&
+        data.fallDetected is bool &&
+        data.emergencyPressed is bool &&
+        data.buzzerMuted is bool &&
+        isValidSensorAttached(data.sensorAttached) &&
+        isValidLimits(data.limits) &&
+        data.lastHeartbeatAt is timestamp &&
+        data.lastPostureChangeAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReading(data, patientId) {
+      return data.keys().hasAll([
+          'ownerId', 'patientId', 'heartRate', 'spo2', 'temperatureC',
+          'wetness', 'posture', 'fallDetected', 'emergencyPressed',
+          'source', 'recordedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'patientId', 'heartRate', 'spo2', 'temperatureC',
+          'wetness', 'posture', 'fallDetected', 'emergencyPressed',
+          'source', 'recordedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.patientId) &&
+        data.patientId == patientId &&
+        isNullableNumberInRange(data.heartRate, 20, 260) &&
+        isNullableNumberInRange(data.spo2, 40, 100) &&
+        isNullableNumberInRange(data.temperatureC, 25, 45) &&
+        isNullableNumberInRange(data.wetness, 0, 100) &&
+        isValidPosture(data.posture) &&
+        data.fallDetected is bool &&
+        data.emergencyPressed is bool &&
+        data.source is string && data.source in ['simulator', 'hardware'] &&
+        data.recordedAt is timestamp;
+    }
+
+    function isValidAlert(data, patientId) {
+      return data.keys().hasAll([
+          'ownerId', 'patientId', 'alertType', 'severity', 'title',
+          'message', 'readingValue', 'limitText', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'patientId', 'alertType', 'severity', 'title',
+          'message', 'readingValue', 'limitText', 'status', 'createdAt',
+          'acknowledgedByUid', 'acknowledgedByName', 'acknowledgedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.patientId) &&
+        data.patientId == patientId &&
+        data.alertType is string && data.alertType in [
+          'heart_rate', 'spo2', 'temperature', 'wetness', 'fall',
+          'emergency', 'reposition', 'sensor_offline', 'device_offline'
+        ] &&
+        data.severity is string && data.severity in ['warning', 'critical'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 240 &&
+        data.readingValue is string && data.readingValue.size() >= 1 && data.readingValue.size() <= 48 &&
+        data.limitText is string && data.limitText.size() >= 1 && data.limitText.size() <= 48 &&
+        data.status is string && data.status in ['active', 'acknowledged'] &&
+        data.createdAt is timestamp &&
+        (!('acknowledgedByUid' in data) || isValidId(data.acknowledgedByUid)) &&
+        (!('acknowledgedByName' in data) || (data.acknowledgedByName is string && data.acknowledgedByName.size() >= 1 && data.acknowledgedByName.size() <= 80)) &&
+        (!('acknowledgedAt' in data) || data.acknowledgedAt is timestamp);
+    }
+
+    function ownsParentPatient(patientId) {
+      return exists(/databases/$(database)/documents/patients/$(patientId)) &&
+        get(/databases/$(database)/documents/patients/$(patientId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---------- Caregiver Profiles & Isolated PII ----------
+    match /caregivers/{caregiverId} {
+      allow get: if isValidId(caregiverId) && isOwner(caregiverId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(caregiverId) &&
+        isOwner(caregiverId) &&
+        isValidCaregiver(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(caregiverId) &&
+        isOwner(caregiverId) &&
+        isValidCaregiver(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(caregiverId) && isValidId(docId) && docId == 'contact' && isOwner(caregiverId);
+        allow list: if false;
+        allow create: if isVerified() &&
+          isValidId(caregiverId) &&
+          isValidId(docId) &&
+          docId == 'contact' &&
+          isOwner(caregiverId) &&
+          isValidPrivateContact(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(caregiverId) &&
+          isValidId(docId) &&
+          docId == 'contact' &&
+          isOwner(caregiverId) &&
+          isValidPrivateContact(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // ---------- Monitored Patient Beds ----------
+    match /patients/{patientId} {
+      allow get: if isSignedIn() && isValidId(patientId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(patientId) &&
+        isValidPatient(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastHeartbeatAt == request.time &&
+        incoming().lastPostureChangeAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(patientId) &&
+        isValidPatient(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceMode', 'deviceOnline', 'currentHeartRate', 'currentSpo2',
+            'currentTemperatureC', 'currentWetness', 'currentPosture',
+            'fallDetected', 'emergencyPressed', 'buzzerMuted', 'sensorAttached',
+            'lastHeartbeatAt', 'lastPostureChangeAt', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'patientName', 'roomLabel', 'deviceId', 'limits', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentPosture', 'lastPostureChangeAt', 'fallDetected',
+            'emergencyPressed', 'buzzerMuted', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      match /readings/{readingId} {
+        allow get: if isSignedIn() && isValidId(patientId) && isValidId(readingId) &&
+          existing().ownerId == request.auth.uid &&
+          ownsParentPatient(patientId);
+        allow list: if isSignedIn() &&
+          resource.data.ownerId == request.auth.uid &&
+          ownsParentPatient(patientId);
+        allow create: if isVerified() &&
+          isValidId(patientId) &&
+          isValidId(readingId) &&
+          isValidReading(incoming(), patientId) &&
+          incoming().recordedAt == request.time &&
+          ownsParentPatient(patientId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isSignedIn() && isValidId(patientId) && isValidId(alertId) &&
+          existing().ownerId == request.auth.uid &&
+          ownsParentPatient(patientId);
+        allow list: if isSignedIn() &&
+          resource.data.ownerId == request.auth.uid &&
+          ownsParentPatient(patientId);
+        allow create: if isVerified() &&
+          isValidId(patientId) &&
+          isValidId(alertId) &&
+          isValidAlert(incoming(), patientId) &&
+          incoming().status == 'active' &&
+          !('acknowledgedByUid' in incoming()) &&
+          !('acknowledgedByName' in incoming()) &&
+          !('acknowledgedAt' in incoming()) &&
+          incoming().createdAt == request.time &&
+          ownsParentPatient(patientId);
+        allow update: if isVerified() &&
+          isValidId(patientId) &&
+          isValidId(alertId) &&
+          isValidAlert(incoming(), patientId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status == 'active' &&
+          incoming().status == 'acknowledged' &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().patientId == existing().patientId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().acknowledgedByUid == request.auth.uid &&
+          incoming().acknowledgedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'acknowledgedByUid', 'acknowledgedByName', 'acknowledgedAt'
+          ]) &&
+          ownsParentPatient(patientId);
+        allow delete: if false;
+      }
+    }
+  }
+}
